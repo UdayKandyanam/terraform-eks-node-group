@@ -104,3 +104,46 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "launch_template" {
+  description = "Launch template for the node group. Leave null to use the managed defaults. Set use_id or use_name to attach an existing template, or set create to have the module create one with a custom AMI, bootstrap user data, extra volumes, and metadata options."
+  type = object({
+    use_id      = optional(string)
+    use_name    = optional(string)
+    use_version = optional(string, "$Default")
+    create = optional(object({
+      image_id  = string
+      user_data = optional(string)
+      block_device_mappings = optional(list(object({
+        device_name           = string
+        volume_size           = optional(number)
+        volume_type           = optional(string, "gp3")
+        encrypted             = optional(bool, true)
+        delete_on_termination = optional(bool, true)
+      })), [])
+      metadata_options = optional(object({
+        http_endpoint               = optional(string, "enabled")
+        http_tokens                 = optional(string, "required")
+        http_put_response_hop_limit = optional(number, 1)
+      }), {})
+      monitoring_enabled = optional(bool, false)
+      ebs_optimized      = optional(bool, true)
+    }))
+  })
+  default = null
+
+  validation {
+    condition     = var.launch_template == null || var.launch_template.create == null || (var.launch_template.use_id == null && var.launch_template.use_name == null)
+    error_message = "launch_template.create cannot be set together with use_id or use_name. Pick one: create a template or attach an existing one."
+  }
+
+  validation {
+    condition     = var.launch_template == null || var.launch_template.use_id == null || var.launch_template.use_name == null
+    error_message = "launch_template.use_id and use_name cannot both be set. Attach an existing template by ID or by name, not both."
+  }
+
+  validation {
+    condition     = var.launch_template == null || var.launch_template.create != null || var.launch_template.use_id != null || var.launch_template.use_name != null
+    error_message = "launch_template must name a template to create or one to attach. Set create, use_id, or use_name."
+  }
+}
